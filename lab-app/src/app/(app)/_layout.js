@@ -16,6 +16,12 @@ export default function AppLayout() {
       <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       <Stack.Screen name="notificaciones" options={{ title: 'Notificaciones' }} />
       <Stack.Screen name="usuarios" options={{ title: 'Usuarios' }} />
+      <Stack.Screen name="turno/[id]" options={{ title: 'Turno' }} />
+      <Stack.Screen name="puesto/[id]" options={{ title: 'Puesto' }} />
+      <Stack.Screen name="incidencias" options={{ title: 'Incidencias y partes' }} />
+      <Stack.Screen name="incidencia/nueva" options={{ title: 'Notificar incidencia', presentation: 'modal' }} />
+      <Stack.Screen name="incidencia/[id]" options={{ title: 'Incidencia' }} />
+      <Stack.Screen name="reserva" options={{ title: 'Reservar puesto' }} />
     </Stack>
   );
 }

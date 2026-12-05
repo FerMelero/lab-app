@@ -2,15 +2,18 @@ import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { Loading } from '../components/ui';
 import { AuthProvider, useAuth } from '../context/AuthContext';
+import { LabProvider } from '../context/LabContext';
 import { NotificationsProvider } from '../context/NotificationsContext';
 
 export default function RootLayout() {
   return (
     <AuthProvider>
-      <NotificationsProvider>
-        <StatusBar style="dark" />
-        <RootNavigator />
-      </NotificationsProvider>
+      <LabProvider>
+        <NotificationsProvider>
+          <StatusBar style="dark" />
+          <RootNavigator />
+        </NotificationsProvider>
+      </LabProvider>
     </AuthProvider>
   );
 }
