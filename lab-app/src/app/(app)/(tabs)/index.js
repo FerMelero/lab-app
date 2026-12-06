@@ -106,7 +106,7 @@ export default function HomeScreen() {
       )}
 
       {(isAlumno || isProfesor) && (
-        <Card onPress={() => router.push('/inventario')}>
+        <Card onPress={() => router.push('/prestamos')}>
           <Text style={styles.text}>
             Tienes <Text style={{ fontWeight: '700' }}>{summary.activeLoans ?? 0}</Text> préstamo(s) de
             material sin devolver.
