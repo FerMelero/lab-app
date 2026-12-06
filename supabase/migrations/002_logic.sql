@@ -349,3 +349,108 @@ grant execute on function
   public.is_admin(), public.current_role_name(),
   public.can_edit_subject(bigint), public.workstation_is_broken(text)
 to authenticated;
+
+-- Tiempo real también para asignaturas, su material y la configuración (aforo)
+alter publication supabase_realtime add table
+  public.subjects, public.subject_materials, public.lab_settings;
+
+-- ---------------------------------------------------------------------
+-- Aviso de stock bajo solo al cruzar el mínimo (no en cada movimiento)
+-- ---------------------------------------------------------------------
+drop function if exists public.check_low_stock(bigint);
+create or replace function public.check_low_stock(p_item bigint, p_was_low boolean)
+returns void language plpgsql security definer set search_path = public as $$
+declare st record;
+begin
+  select * into st from public.item_stock where id = p_item;
+  if st.low_stock and not p_was_low then
+    perform notify_admins('Stock bajo',
+      format('%s: quedan %s disponibles (mínimo %s).', st.name, st.available, st.min_stock));
+  end if;
+end $$;
+revoke execute on function public.check_low_stock(bigint, boolean) from anon, authenticated, public;
+
+create or replace function public.after_loan_change()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare st record;
+begin
+  select * into st from public.item_stock where id = new.item_id;
+  if tg_op = 'INSERT' then
+    -- Antes del préstamo había new.quantity unidades más disponibles
+    perform check_low_stock(new.item_id, (st.available + new.quantity) <= st.min_stock);
+  elsif old.returned_at is null and new.returned_at is not null then
+    perform notify_user(new.user_id, 'Devolución registrada',
+      format('Se ha registrado la devolución de %s x %s.', new.quantity, st.name));
+  end if;
+  return new;
+end $$;
+
+create or replace function public.after_item_change()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare st record;
+begin
+  if new.quantity is distinct from old.quantity
+     or new.defective is distinct from old.defective
+     or new.min_stock is distinct from old.min_stock then
+    select * into st from public.item_stock where id = new.id;
+    perform check_low_stock(new.id,
+      (old.quantity - old.defective - st.on_loan) <= old.min_stock);
+  end if;
+  return new;
+end $$;
+
+-- ---------------------------------------------------------------------
+-- Reservas: no se puede reservar una franja que ya ha empezado.
+-- Se usa la hora de España (la base de datos trabaja en UTC).
+-- ---------------------------------------------------------------------
+create or replace function public.lab_now()
+returns timestamp language sql stable set search_path = public as $$
+  select (now() at time zone 'Europe/Madrid');
+$$;
+
+create or replace function public.validate_reservation()
+returns trigger language plpgsql security definer set search_path = public as $$
+declare
+  s public.lab_settings;
+  taken int;
+  operative int;
+  local_now timestamp := lab_now();
+begin
+  if new.status <> 'activa' then
+    return new;
+  end if;
+  select * into s from public.lab_settings where id = 1;
+
+  if new.date + make_interval(mins => new.start_min) <= local_now then
+    raise exception 'No se puede reservar una franja que ya ha empezado o es anterior a la hora actual';
+  end if;
+  if extract(isodow from new.date) > 5 then
+    raise exception 'El laboratorio solo abre de lunes a viernes';
+  end if;
+  if new.start_min < s.open_min or new.end_min > s.close_min then
+    raise exception 'La reserva debe estar entre las % y las %',
+      fmt_min(s.open_min), fmt_min(s.close_min);
+  end if;
+  if exists (
+    select 1 from public.shifts
+    where weekday = extract(isodow from new.date)
+      and int4range(start_min, end_min) && int4range(new.start_min, new.end_min)
+  ) then
+    raise exception 'Esa franja coincide con un turno de clase';
+  end if;
+  if workstation_is_broken(new.workstation_id) then
+    raise exception 'El puesto % está averiado', new.workstation_id;
+  end if;
+
+  select count(*) into operative from public.workstations w
+  where not workstation_is_broken(w.id);
+  select count(*) into taken from public.reservations
+  where status = 'activa' and date = new.date and id is distinct from new.id
+    and int4range(start_min, end_min) && int4range(new.start_min, new.end_min);
+  if taken >= least(s.max_capacity, operative) then
+    raise exception 'Aforo completo para esa franja';
+  end if;
+
+  return new;
+end $$;
+revoke execute on function public.validate_reservation() from anon, authenticated, public;
