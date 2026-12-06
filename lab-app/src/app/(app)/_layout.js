@@ -22,6 +22,11 @@ export default function AppLayout() {
       <Stack.Screen name="incidencia/nueva" options={{ title: 'Notificar incidencia', presentation: 'modal' }} />
       <Stack.Screen name="incidencia/[id]" options={{ title: 'Incidencia' }} />
       <Stack.Screen name="reserva" options={{ title: 'Reservar puesto' }} />
+      <Stack.Screen name="material/[id]" options={{ title: 'Material' }} />
+      <Stack.Screen name="material/editar" options={{ title: 'Material' }} />
+      <Stack.Screen name="prestamos" options={{ title: 'Préstamos' }} />
+      <Stack.Screen name="asignaturas" options={{ title: 'Material por asignatura' }} />
+      <Stack.Screen name="asignatura/[id]" options={{ title: 'Asignatura' }} />
     </Stack>
   );
 }

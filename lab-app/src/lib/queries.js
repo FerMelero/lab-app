@@ -5,3 +5,5 @@ export const SHIFT_SELECT =
 export const RESERVATION_SELECT = '*, student:profiles(id, full_name)';
 
 export const INCIDENT_SELECT = '*, reporter:profiles(id, full_name)';
+
+export const LOAN_SELECT = '*, item:items(id, name, category), user:profiles(id, full_name)';

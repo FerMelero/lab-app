@@ -99,6 +99,29 @@ export function Empty({ text }) {
   return <Text style={styles.empty}>{text}</Text>;
 }
 
+/** Selector numérico: [−] valor [+] (también se puede escribir el número) */
+export function Stepper({ label, value, onChange, min = 0, max = 9999 }) {
+  const clamp = (n) => Math.max(min, Math.min(max, n));
+  return (
+    <View style={styles.stepperRow}>
+      {label ? <Text style={[styles.label, { flex: 1, marginBottom: 0 }]}>{label}</Text> : null}
+      <Pressable style={styles.stepperBtn} onPress={() => onChange(clamp(value - 1))} disabled={value <= min}>
+        <Text style={styles.stepperBtnText}>−</Text>
+      </Pressable>
+      <TextInput
+        style={styles.stepperInput}
+        keyboardType="number-pad"
+        value={String(value)}
+        onChangeText={(t) => onChange(clamp(parseInt(t.replace(/\D/g, ''), 10) || 0))}
+        selectTextOnFocus
+      />
+      <Pressable style={styles.stepperBtn} onPress={() => onChange(clamp(value + 1))} disabled={value >= max}>
+        <Text style={styles.stepperBtnText}>+</Text>
+      </Pressable>
+    </View>
+  );
+}
+
 export function Loading() {
   return (
     <View style={{ flex: 1, justifyContent: 'center', alignItems: 'center', padding: 24 }}>
@@ -159,4 +182,27 @@ export const styles = StyleSheet.create({
   },
   sectionTitle: { fontSize: 18, fontWeight: '700', color: colors.text },
   empty: { color: colors.muted, textAlign: 'center', padding: 24 },
+  stepperRow: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
+  stepperBtn: {
+    width: 40,
+    height: 40,
+    borderRadius: 10,
+    backgroundColor: colors.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+  stepperBtnText: { fontSize: 22, fontWeight: '700', color: colors.primary },
+  stepperInput: {
+    width: 64,
+    height: 40,
+    marginHorizontal: 8,
+    textAlign: 'center',
+    fontSize: 17,
+    fontWeight: '700',
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 10,
+    backgroundColor: '#fff',
+    color: colors.text,
+  },
 });
