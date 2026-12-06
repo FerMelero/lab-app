@@ -8,7 +8,7 @@ import { useLab } from '../../context/LabContext';
 import { friendlyError } from '../../lib/errors';
 import { computeStatuses, countByStatus } from '../../lib/status';
 import { supabase } from '../../lib/supabase';
-import { formatDate, rangeToStr } from '../../lib/time';
+import { formatDate, hasStarted, rangeToStr } from '../../lib/time';
 import { useRealtime } from '../../lib/useRealtime';
 import { colors } from '../../theme';
 
@@ -44,12 +44,17 @@ export default function ReserveScreen() {
   const statuses = computeStatuses({ workstations, brokenIds, reservations, start, end });
   const unavailable = new Set(Object.keys(statuses).filter((id) => statuses[id].status !== 'libre'));
   const full = reservations.length >= capacity;
+  const started = hasStarted(date, start);
 
   // Si otro alumno reserva el puesto elegido mientras tanto, deja de estar seleccionado
   const selected = chosen && !unavailable.has(chosen) ? chosen : null;
 
   const confirm = async () => {
     if (!selected) return;
+    // Se vuelve a comprobar al confirmar (la pantalla puede llevar un rato abierta)
+    if (hasStarted(date, start)) {
+      return Alert.alert('Franja no disponible', 'Esta franja ya ha empezado. Elige otra posterior.');
+    }
     setSaving(true);
     const { error } = await supabase.from('reservations').insert({
       student_id: user.id,
@@ -79,6 +84,13 @@ export default function ReserveScreen() {
           <Text style={styles.text}>Solo los alumnos pueden reservar puestos de acceso libre.</Text>
         </Card>
       )}
+      {started && (
+        <Card style={{ backgroundColor: colors.dangerLight }}>
+          <Text style={{ color: colors.danger, fontWeight: '600' }}>
+            Esta franja ya ha empezado: no se puede reservar.
+          </Text>
+        </Card>
+      )}
       {full && (
         <Card style={{ backgroundColor: colors.dangerLight }}>
           <Text style={{ color: colors.danger, fontWeight: '600' }}>Aforo completo para esta franja.</Text>
@@ -90,14 +102,14 @@ export default function ReserveScreen() {
         statuses={statuses}
         selected={new Set(selected ? [selected] : [])}
         disabledIds={unavailable}
-        onPress={isAlumno && !full ? setChosen : undefined}
+        onPress={isAlumno && !full && !started ? setChosen : undefined}
       />
       <MapLegend counts={countByStatus(statuses)} />
 
       <Button
         title={selected ? `Reservar puesto ${selected}` : 'Selecciona un puesto'}
         onPress={confirm}
-        disabled={!selected || !isAlumno || full}
+        disabled={!selected || !isAlumno || full || started}
         loading={saving}
         style={{ marginTop: 16 }}
       />

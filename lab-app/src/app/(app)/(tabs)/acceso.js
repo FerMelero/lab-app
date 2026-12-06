@@ -12,6 +12,7 @@ import {
   formatDate,
   freeSlots,
   fromISODate,
+  hasStarted,
   isoWeekday,
   nextWorkdays,
   overlaps,
@@ -25,7 +26,10 @@ export default function FreeAccessScreen() {
   const { user, isAdmin, isAlumno } = useAuth();
   const { settings, capacity, updateCapacity, workstations, brokenIds } = useLab();
   const days = nextWorkdays(10);
-  const [date, setDate] = useState(toISODate(days[0]));
+  const [selectedDate, setDate] = useState(toISODate(days[0]));
+  // Si la app lleva abierta desde otro día, nunca se queda en una fecha pasada
+  const firstDay = toISODate(days[0]);
+  const date = selectedDate < firstDay ? firstDay : selectedDate;
   const [dayShifts, setDayShifts] = useState([]);
   const [reservations, setReservations] = useState([]);
   const [myReservations, setMyReservations] = useState([]);
@@ -52,7 +56,8 @@ export default function FreeAccessScreen() {
     ]);
     setDayShifts(sh.data ?? []);
     setReservations(res.data ?? []);
-    setMyReservations(mine.data ?? []);
+    // Las reservas que ya han terminado no se muestran
+    setMyReservations((mine.data ?? []).filter((r) => !hasStarted(r.date, r.end_min)));
   }, [date, weekday, isAlumno, user.id]);
 
   useEffect(() => {
@@ -66,11 +71,8 @@ export default function FreeAccessScreen() {
     setRefreshing(false);
   };
 
-  // Franjas libres del día (las que ya han terminado hoy no se muestran)
-  const now = new Date();
-  const nowMin = now.getHours() * 60 + now.getMinutes();
-  const isToday = date === toISODate(now);
-  const slots = freeSlots(dayShifts, settings).filter((s) => !isToday || s.end_min > nowMin);
+  // Franjas libres del día: las terminadas no se muestran y las que ya han empezado no se pueden reservar
+  const slots = freeSlots(dayShifts, settings).filter((s) => !hasStarted(date, s.end_min));
 
   const cancel = (reservation) => {
     Alert.alert(
@@ -151,6 +153,7 @@ export default function FreeAccessScreen() {
           const inSlot = reservations.filter((r) => overlaps(r.start_min, r.end_min, slot.start_min, slot.end_min));
           const taken = inSlot.length;
           const full = taken >= capacity;
+          const started = hasStarted(date, slot.start_min); // franja en curso: ya no se puede reservar
           const mine = inSlot.find((r) => r.student_id === user.id);
           const key = `${slot.start_min}`;
           const ratio = capacity ? Math.min(taken / capacity, 1) : 1;
@@ -160,6 +163,8 @@ export default function FreeAccessScreen() {
                 <Text style={styles.slotTime}>{rangeToStr(slot.start_min, slot.end_min)}</Text>
                 {mine ? (
                   <Badge label={`Tu puesto: ${mine.workstation_id}`} bg={colors.successLight} fg={colors.success} />
+                ) : started ? (
+                  <Badge label="En curso" bg={colors.border} fg={colors.muted} />
                 ) : full ? (
                   <Badge label="Completo" bg={colors.dangerLight} fg={colors.danger} />
                 ) : (
@@ -184,8 +189,8 @@ export default function FreeAccessScreen() {
                 ) : (
                   <Button
                     small
-                    title="Reservar puesto"
-                    disabled={full}
+                    title={started ? 'Ya ha empezado' : 'Reservar puesto'}
+                    disabled={full || started}
                     onPress={() =>
                       router.push(`/reserva?date=${date}&start=${slot.start_min}&end=${slot.end_min}`)
                     }

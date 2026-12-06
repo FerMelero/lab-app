@@ -81,3 +81,10 @@ export function freeSlots(dayShifts, { open_min = 540, close_min = 1260, slot_mi
   }
   return result;
 }
+
+/** ¿Ha empezado ya (o ha pasado) la franja que comienza a `startMin` el día `dateISO`? */
+export function hasStarted(dateISO, startMin, now = new Date()) {
+  const d = fromISODate(dateISO);
+  d.setMinutes(startMin); // 540 minutos -> 09:00
+  return d <= now;
+}
