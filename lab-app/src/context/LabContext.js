@@ -47,6 +47,7 @@ export function LabProvider({ children }) {
   }, [loadAll]);
 
   useRealtime(['incidents'], loadBroken);
+  useRealtime(['lab_settings', 'subjects'], loadAll);
 
   const updateCapacity = async (max_capacity) => {
     const { error } = await supabase.from('lab_settings').update({ max_capacity }).eq('id', 1);
